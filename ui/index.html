@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Orbit</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="toolbar.js"></script>
+</head>
+<body>
+  <header id="chrome">
+    <div class="strip">
+      <div id="tabs" aria-label="Open tabs"></div>
+      <button data-icon="plus" data-do="new" title="New tab" id="new"></button>
+    </div>
+    <nav aria-label="Navigation">
+      <button data-icon="back" data-do="back" id="back" title="Back"></button>
+      <button data-icon="forward" data-do="forward" id="forward" title="Forward"></button>
+      <button data-icon="reload" id="reload" title="Reload"></button>
+      <button data-icon="home" id="home" title="Open home in a new tab"></button>
+      <form id="addressForm">
+        <span id="status" data-icon="search"></span>
+        <input id="address" aria-label="Website or search" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button type="button" id="star" data-icon="star" data-do="bookmark" title="Bookmark this page"></button>
+      </form>
+      <button data-panel="bookmarks" data-icon="bookmark" title="Bookmarks"></button>
+      <button data-panel="history" data-icon="history" title="History"></button>
+      <span class="line"></span>
+      <button data-panel="settings" data-icon="settings" title="Settings"></button>
+    </nav>
+    <div id="finder" hidden>
+      <span data-icon="search"></span>
+      <input id="term" placeholder="Find in page" aria-label="Find in page" maxlength="300">
+      <small id="matches" aria-live="polite"></small>
+      <button data-icon="up" id="prev" title="Previous match"></button>
+      <button data-icon="down" id="next" title="Next match"></button>
+      <button data-icon="x" id="endFind" title="Close find"></button>
+    </div>
+    <div id="progress" hidden></div>
+    <div role="status" id="notice" hidden></div>
+  </header>
+
+  <main>
+    <section id="stage">
+      <div id="start">
+        <div class="sky" aria-hidden="true">
+          <div class="sun"></div><div class="stardust"></div>
+          <svg viewBox="0 0 1440 400" preserveAspectRatio="none" class="range">
+            <defs>
+              <linearGradient id="lake" x2="0" y2="1">
+                <stop stop-color="var(--horizon)"/><stop offset="1" stop-color="var(--water)"/>
+              </linearGradient>
+              <linearGradient id="ridge" x2="0" y2="1">
+                <stop stop-color="var(--peak)"/><stop offset="1" stop-color="var(--mist)"/>
+              </linearGradient>
+            </defs>
+            <path fill="url(#ridge)" d="M0 80L108 133 162 126 247 163 268 160 377 202 437 186 524 214 593 210 698 241 805 211 837 214 907 187 926 189 980 171 1033 182 1136 138 1161 142 1269 100 1302 109 1440 55V300H0Z"/>
+            <path fill="var(--mid)" d="M0 116L77 152 111 155 158 180 231 191 284 213 342 216 431 240 491 238 575 257 676 270 829 244 875 250 1008 213 1056 209 1131 181 1148 186 1247 151 1352 128 1440 92V300H0Z"/>
+            <path fill="url(#lake)" d="M0 266H1440V400H0Z"/>
+            <path fill="var(--glow)" opacity=".84" d="M916 268h181l-43 3-25 2 35 4-88 3 24 3h-76l65-5-33-2 28-3zM917 291h110l-86 4zM981 303h89l-65 3zM900 314h78l-57 3zM944 333h125l-90 3zM850 348h88l-61 4z"/>
+            <path fill="var(--near)" d="M0 145L49 167 96 196 136 204 244 245 334 250 440 273 534 277 635 288 0 292ZM1440 131L1361 189 1315 203 1268 234 1204 238 1128 258 1113 262 1075 269 1230 277 1440 274Z"/>
+            <path fill="var(--dark)" d="M0 204Q72 233 129 265T312 307L434 322 169 329 0 325ZM1440 206L1385 223 1320 251 1283 262 1255 282 1169 296 1139 310 1084 322 1440 331Z"/>
+            <g id="forest" fill="var(--ink)"></g>
+            <path fill="var(--ink)" d="M0 279Q85 300 165 342T390 374L512 400H0ZM1440 250Q1366 296 1310 309T1180 357L1010 400H1440Z"/>
+          </svg>
+        </div>
+        <div class="center">
+          <h1><img src="mark.svg" alt=""><span id="brand">Orbit</span></h1>
+          <form id="searchForm">
+            <span data-icon="search"></span>
+            <input id="search" aria-label="Search or type a URL" autocomplete="off" spellcheck="false">
+            <button title="Go" data-icon="forward"></button>
+          </form>
+          <div id="shortcuts"></div>
+        </div>
+        <button class="customize" data-panel="settings"><span data-icon="edit"></span>Customize</button>
+      </div>
+      <div id="error" hidden>
+        <span data-icon="globe"></span>
+        <h2>This page couldn’t open</h2>
+        <p id="reason"></p>
+        <button class="primary" data-do="reload">Try again</button>
+      </div>
+    </section>
+    <aside id="panel" hidden>
+      <div class="panelTitle"><h2 id="heading"></h2><button id="closePanel" data-icon="x" title="Close panel"></button></div>
+      <div id="library">
+        <input id="filter" type="search" aria-label="Filter list" placeholder="Filter by title or website">
+        <div id="entries"></div>
+        <button id="clear" class="secondary">Clear history</button>
+      </div>
+      <div id="settings" hidden>
+        <label for="engine">Search engine</label>
+        <select id="engine"></select>
+        <h3>New tab theme</h3>
+        <div id="themes"></div>
+        <h3>Browsing data</h3>
+        <p>Bookmarks and up to 300 recent pages are saved on this computer.</p>
+        <button id="sites" class="secondary">Clear cookies and site data</button>
+        <button class="secondary" data-panel="history">Manage history</button>
+        <div class="about">
+          <strong id="aboutName"></strong>
+          <p id="version"></p>
+          <p>Learning build. Downloads and site permissions are disabled. Avoid sensitive accounts.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <dialog id="editor">
+    <form id="shortcutForm">
+      <h2>Add shortcut</h2>
+      <label for="siteName">Name</label>
+      <input id="siteName" maxlength="24" required placeholder="Example">
+      <label for="siteURL">Website</label>
+      <input id="siteURL" required placeholder="example.com" spellcheck="false">
+      <p id="validation" role="alert"></p>
+      <div class="actions"><button type="button" id="cancel" class="secondary">Cancel</button><button class="primary">Add</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

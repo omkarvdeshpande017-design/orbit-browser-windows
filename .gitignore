@@ -1,0 +1,8 @@
+node_modules/
+release/
+.DS_Store
+*.log
+shots/
+*.zip
+*.tar.gz
+SHA256SUMS.txt

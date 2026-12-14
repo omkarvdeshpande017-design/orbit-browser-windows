@@ -1,0 +1,21 @@
+{
+  "name": "orbit",
+  "version": "1.0.0",
+  "description": "A small Chromium browser you can learn from and customize.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "lesson": "electron lesson/first.js",
+    "test": "node --test tests/*.test.js",
+    "smoke": "electron tests/smoke.js",
+    "pack": "node pack.mjs"
+  },
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.7.0"
+  },
+  "productName": "Orbit",
+  "private": true
+}

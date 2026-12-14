@@ -1,0 +1,54 @@
+name: Build Orbit Windows
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish the tested 1.0.0 package
+        default: false
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: mkdir shots
+      - name: Test the actual Orbit window
+        env:
+          ORBIT_SHOTS: shots
+        run: npm run smoke
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: orbit-screenshots
+          path: shots/*.png
+          if-no-files-found: error
+      - run: npm run pack
+      - name: Create and check the archive
+        shell: pwsh
+        run: |
+          if (!(Test-Path release/Orbit-win32-x64/Orbit.exe) -or !(Test-Path release/Orbit-win32-x64/resources/app.asar)) { throw 'Package incomplete' }
+          Push-Location release
+          7z a -tzip ../Orbit-1.0.0-windows-x64.zip Orbit-win32-x64
+          if ($LASTEXITCODE) { throw 'ZIP creation failed' }
+          Pop-Location
+          7z t Orbit-1.0.0-windows-x64.zip
+      - name: Publish the verified build
+        if: inputs.publish && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Orbit-1.0.0-windows-x64.zip > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release create v1.0.0 Orbit-1.0.0-windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title 'Orbit 1.0.0 for Windows' --notes-file RELEASE.md

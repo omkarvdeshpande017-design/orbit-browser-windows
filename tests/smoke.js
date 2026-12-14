@@ -1,0 +1,110 @@
+// Exercise real Chromium views against a tiny local site, using a disposable profile.
+const { app } = require('electron')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const http = require('node:http')
+const { setTimeout: wait } = require('node:timers/promises')
+const { launch } = require('../lib/browser')
+const { profile } = require('../lib/profile')
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-test-'))
+app.setPath('userData', temp)
+app.setPath('sessionData', temp)
+const server = http.createServer((request, response) => {
+  const second = request.url === '/second'
+  response.writeHead(200, { 'Content-Type': 'text/html; charset=UTF-8' })
+  response.end('<title>' + (second ? 'Two' : 'One') +
+    '</title><h1>Orbit test page</h1><a href="/second">Continue</a><a href="/popup" target="_blank">New page</a>')
+})
+async function until(check, label, limit = 10000) {
+  for (let n = 0; n < limit / 50; n++) {
+    if (await check()) return console.log('PASS', label)
+    await wait(50)
+  }
+  throw new Error('Timed out: ' + label)
+}
+async function run() {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const base = 'http://127.0.0.1:' + server.address().port
+  const { win, tabs, store, command } = launch()
+  const shell = win.webContents
+  shell.on('console-message', event => console.log('UI', event.message, event.lineNumber))
+  const ui = source => shell.executeJavaScript(source)
+  const click = selector => ui('document.querySelector(' + JSON.stringify(selector) + ').click()')
+  const capture = async name => {
+    if (!process.env.ORBIT_SHOTS) return
+    await wait(360)
+    const shot = await shell.capturePage()
+    fs.writeFileSync(path.join(process.env.ORBIT_SHOTS, name + '.png'), shot.resize({ width: win.getContentSize()[0] }).toPNG())
+  }
+  await until(() => win.isVisible(), 'window appeared')
+  await until(() => ui('document.querySelectorAll(".tab").length === 1'), 'toolbar loaded')
+  await capture('home')
+  await click('.customize')
+  await until(() => tabs.side > 0, 'settings panel')
+  await capture('settings')
+  await click('.choice:last-child')
+  await until(() => store.state.theme === 'Midnight', 'theme change')
+  await click('#closePanel')
+  win.setContentSize(760, 540)
+  await capture('compact')
+  win.setContentSize(1120, 760)
+  await click('#shortcuts .shortcut:last-child button')
+  await ui("document.querySelector('#siteName').value='Local';document.querySelector('#siteURL').value='localhost:8080';document.querySelector('#shortcutForm').requestSubmit()")
+  await until(() => store.state.shortcuts.length === 5, 'shortcut added')
+  await click('#shortcuts .shortcut:nth-child(5) .remove')
+  await until(() => store.state.shortcuts.length === 4, 'shortcut removed')
+  await ui("document.querySelector('#search').value='" + base + "';document.querySelector('#searchForm').requestSubmit()")
+  await until(() => tabs.current.title === 'One' && !tabs.current.loading, 'real page loaded')
+  const page = tabs.current.view.webContents
+  assert.equal(await page.executeJavaScript('typeof require + " " + typeof window.orbit'), 'undefined undefined')
+  console.log('PASS page has no Node or toolbar bridge')
+  await page.executeJavaScript('document.querySelector("a").click()', true)
+  await until(() => tabs.current.title === 'Two' && !tabs.current.loading, 'link followed')
+  await until(() => ui("!document.querySelector('#back').disabled"), 'Back enabled')
+  await click('#back')
+  await until(() => tabs.current.title === 'One' && !tabs.current.loading, 'back')
+  await until(() => ui("!document.querySelector('#forward').disabled"), 'Forward enabled')
+  await click('#forward')
+  await until(() => tabs.current.title === 'Two' && !tabs.current.loading, 'forward')
+  await until(() => ui("!document.querySelector('#star').disabled"), 'Star enabled')
+  await click('#star')
+  await until(() => store.state.bookmarks.length === 1, 'bookmark added')
+  await click('[data-panel=bookmarks]')
+  await until(() => tabs.side === 328, 'bookmarks panel')
+  assert.equal(tabs.current.view.getBounds().width, win.getContentSize()[0] - 328)
+  await click('#closePanel')
+  await command('find')
+  await ui("document.querySelector('#term').value='Orbit';document.querySelector('#term').dispatchEvent(new Event('input'))")
+  await until(() => ui("document.querySelector('#matches').textContent === '1 of 1'"), 'find in page')
+  await click('#endFind')
+  await click('#new')
+  await until(() => !tabs.current.url && tabs.items.length === 2, 'new tab')
+  await click('.tab:first-child')
+  await until(() => tabs.current.view?.webContents === page, 'switched back to original view')
+  await command('close')
+  await command('restore')
+  await until(() => tabs.current.title === 'Two' && !tabs.current.loading, 'reopened closed tab')
+  await command('engine', 'DuckDuckGo')
+  const saved = profile(path.join(temp, 'orbit-profile.json')).state
+  assert.equal(saved.bookmarks[0].url, base + '/second')
+  assert.equal(saved.engine, 'DuckDuckGo')
+  assert.equal(saved.history.length, 2)
+  console.log('PASS profile saved and re-read')
+  const before = tabs.current.url
+  await command('go', 'file:///invalid')
+  assert.equal(tabs.current.url, before)
+  console.log('PASS local file URL rejected')
+  await tabs.current.view.webContents.executeJavaScript('document.querySelectorAll("a")[1].click()')
+  await until(() => tabs.current.url === base + '/popup' && !tabs.current.loading, 'target blank opens in a tab')
+  if (process.argv.includes('--online')) {
+    await command('go', 'example.com')
+    await until(() => tabs.current.title === 'Example Domain' && !tabs.current.loading, 'live HTTPS page', 20000)
+  }
+  win.close()
+}
+app.whenReady().then(run).then(() => {
+  server.close()
+  app.quit()
+}).catch(error => { console.error(error); app.exit(1) })
