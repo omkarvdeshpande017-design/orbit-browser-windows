@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <defs>
+    <linearGradient id="p" x2=".85" y2="1">
+      <stop stop-color="#3aa7ff"/><stop offset=".5" stop-color="#5353f2"/><stop offset="1" stop-color="#8734d4"/>
+    </linearGradient>
+    <mask id="ring"><path fill="white" d="M0 0h80v80H0z"/>
+      <ellipse cx="40" cy="40" rx="42" ry="10" transform="rotate(-32 40 40)" fill="none" stroke="black" stroke-width="6"/>
+    </mask>
+  </defs>
+  <circle cx="40" cy="40" r="29" mask="url(#ring)" fill="url(#p)"/>
+  <path d="M15 45C-14 83 64 39 74 19Q78 9 62 16" fill="none" stroke="url(#p)" stroke-width="4.7" stroke-linecap="round"/>
+  <path d="M59 2Q60 11 69 12Q60 13 59 22Q58 13 49 12Q58 11 59 2" fill="#ffab39"/>
+</svg>
